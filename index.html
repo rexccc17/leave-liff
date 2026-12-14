@@ -363,18 +363,27 @@ function update(){
   $('submit').disabled = S.busy || !S.start || !total || !S.sel.length || !!msg || !whoOk();
 }
 
+function fillDone(rec){
+  $('doneDl').innerHTML = [['請假人',rec.who],['日期',rec.period],['天數',rec.days+' 天'],['假別',rec.allocText],['原因',rec.reason||'（未填）']]
+    .map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('');
+}
 async function submit(){
   S.busy=true; const b=$('submit'); b.style.width=b.offsetWidth+'px'; b.innerHTML='<span class="spin"></span>送出中'; update();
+  // 先用本機算好的內容立刻顯示結果畫面，伺服器確認後再換成正式內容；失敗就收起來並顯示原因
+  const reason=$('reason').value.trim(), other=S.forMode==='other';
+  const rec={start:S.start,end:S.end,startPart:S.startPart,endPart:S.end===S.start?S.startPart:S.endPart};
+  const target=other?((DATA.members||[]).find(m=>m.uid===S.forUid)||{}).name||'':'';
+  fillDone({who:other?target+'（'+DATA.me.name+' 代登記）':DATA.me.name, period:periodText(rec), days:countDays(),
+    allocText:Object.entries(S.alloc).filter(([k,v])=>v>0).map(([k,v])=>k+' '+v+' 天').join(' + '), reason});
+  $('doneT').textContent='送出中…'; $('again').disabled=$('close').disabled=true; $('done').hidden=false;
   try{
-    const r = await api('submit', {start:S.start, end:S.end, startPart:S.startPart, endPart:S.endPart, alloc:S.alloc, reason:$('reason').value.trim(),
-      forUid: S.forMode==='other' ? S.forUid : ''});
-    if(!r.ok){ setErr(r.error||'送出失敗'); if(r.relogin) relogin(); return; }
-    $('doneDl').innerHTML = [['請假人',r.record.who],['日期',r.record.period],['天數',r.record.days+' 天'],['假別',r.record.allocText],['原因',r.record.reason||'（未填）']]
-      .map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('');
-    $('done').hidden=false; $('close').focus();
-    load(true).catch(()=>{});   // 背景更新清單，不讓按鈕卡在「送出中」
-  }catch(e){ setErr('網路或伺服器錯誤，請再試一次'); }
-  finally{ S.busy=false; b.style.width=''; b.textContent='送出請假'; update(); }
+    const r = await api('submit', {start:S.start, end:S.end, startPart:S.startPart, endPart:S.endPart, alloc:S.alloc, reason,
+      forUid: other ? S.forUid : ''});
+    if(!r.ok){ $('done').hidden=true; setErr(r.error||'送出失敗'); if(r.relogin) relogin(); return; }
+    fillDone(r.record); $('doneT').textContent='已登記'; $('again').disabled=$('close').disabled=false; $('close').focus();
+    load(true).catch(()=>{});   // 背景更新清單
+  }catch(e){ $('done').hidden=true; setErr('網路或伺服器錯誤，請再試一次'); }
+  finally{ S.busy=false; b.style.width=''; b.textContent='送出請假'; update(); $('again').disabled=$('close').disabled=false; }
 }
 
 function resetForm(){ Object.assign(S,{forMode:'self',forUid:'',start:null,end:null,startPart:'full',endPart:'full',sel:[],alloc:{},reason:'',touched:false}); $('reason').value=''; renderWho(); update(); }
