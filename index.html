@@ -142,6 +142,8 @@ main{padding:16px 16px 120px;max-width:520px;margin:0 auto}
 .rc span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag{font-size:12px;font-weight:500;padding:1px 8px;border-radius:999px;border:1px solid currentColor;margin-left:6px}
 .tag.trip{color:var(--trip)}
+#mateBox .chip[aria-pressed=true]{border-color:var(--primary);background:var(--primary-soft);color:var(--ink)}
+#mateBox .chip[aria-pressed=true]::before{content:'✓';font-weight:600;color:var(--primary)}
 .unb{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-bottom:16px;padding:10px 12px;border:1px solid var(--warning);border-radius:var(--r-ctl);font-size:13px;color:var(--ink)}
 .unb .ghost{margin-left:auto}
 .alloc{margin-top:12px;border:1px solid var(--line);border-radius:var(--r-card)}
@@ -170,6 +172,7 @@ textarea:focus{outline:2px solid var(--primary);outline-offset:-1px;border-color
 
   <div id="allocBox"></div>
 
+  <div id="mateBox"></div>
   <div class="block">
     <p class="label"><label for="reason" id="reasonLabel">原因</label></p>
     <textarea id="reason" maxlength="200" placeholder="例如：私事處理、看醫生"></textarea>
@@ -244,7 +247,7 @@ const md = s => +s.slice(5,7)+'/'+(+s.slice(8,10))+'（'+'日一二三四五六'
 const localToday = () => { const t=new Date(); return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate()); };
 
 let DATA = null;
-const S = {forMode:'self', forUid:'', bindKey:'', view:null, start:null, end:null, startPart:'full', endPart:'full', sel:[], alloc:{}, reason:'', touched:false, busy:false, confirmDel:null, cat:'', region:'', site:''};
+const S = {forMode:'self', forUid:'', bindKey:'', view:null, start:null, end:null, startPart:'full', endPart:'full', sel:[], alloc:{}, reason:'', touched:false, busy:false, confirmDel:null, cat:'', region:'', site:'', mates:[]};
 const REGIONS=['北部','中部','南部'], SITES=['廠內','廠商'], TRIP='國內出差';
 
 const isWork = s => DATA.calendar.work[s] ? true : DATA.calendar.off[s] ? false : (wd(s)!==0 && wd(s)!==6);
@@ -343,6 +346,18 @@ function renderCat(){
   $('reason').placeholder = S.cat==='trip' ? '例如：設備驗收、客戶會議' : '例如：私事處理、看醫生';
 }
 
+// ---- 國內出差的同行人員（選完地點才出現；每人各一筆，標示由你代登記） ----
+function renderMates(){
+  if(!(S.cat==='trip' && S.region && S.site)){ $('mateBox').innerHTML=''; return; }
+  const list=(DATA.members||[]).filter(m=>m.uid!==(S.forMode==='other'?S.forUid:''));
+  S.mates=S.mates.filter(u=>list.some(m=>m.uid===u));
+  const first=!$('mateBox').innerHTML;
+  $('mateBox').innerHTML='<div class="block'+(first?' reveal':'')+'"><p class="label">同行人員（可複選，會一起幫他們登記）</p>'
+    +(list.length?'<div class="chips">'+list.map(m=>'<button type="button" class="chip" data-m="'+esc(m.uid)+'" aria-pressed="'+S.mates.includes(m.uid)+'">'+esc(m.name)+'</button>').join('')+'</div>'
+      +(S.mates.length?'<p class="hint">共 '+(S.mates.length+1)+' 人出差；同行人員的紀錄會標示「'+esc(DATA.me.name)+' 代登記」</p>':'')
+    :'<p class="hint">目前沒有其他已綁定的成員可以選</p>')+'</div>';
+}
+
 // ---- 最近填過：點一下帶入類別、假別／地區地點、原因，日期再自己選 ----
 function tplOf(r){ return r.cat===TRIP ? {cat:'trip', region:r.region, site:r.site, sel:[], reason:r.reason||''}
   : {cat:'leave', sel:DATA.types.filter(t=>r.alloc&&r.alloc[t]), region:'', site:'', reason:r.reason||''}; }
@@ -415,7 +430,7 @@ function update(){
   // 原因預設：選了特休且沒手動改過 → 私事處理
   const def = leave ? (S.sel.map(t=>DATA.defaults[t]).find(Boolean) || '') : '';
   if(!S.touched){ S.reason = def; $('reason').value = def; }
-  renderCal(); renderPart(); renderCat(); renderAlloc(total, msg);
+  renderCal(); renderPart(); renderCat(); renderMates(); renderAlloc(total, msg);
   const detailOk = leave ? S.sel.length>0 && !msg : trip ? !!(S.region && S.site) : false;
   let err='';
   if(S.start && total===0) err='選的日期不是上班日';
@@ -427,7 +442,7 @@ function update(){
 
 function fillDone(rec){
   const trip = rec.cat===TRIP;
-  $('doneDl').innerHTML = [['對象',rec.who],['日期',rec.period],['天數',rec.days+' 天'],[trip?'出差':'假別',rec.allocText],[trip?'說明':'原因',rec.reason||'（未填）']]
+  $('doneDl').innerHTML = [['對象',rec.who]].concat(rec.mates?[['同行',rec.mates]]:[]).concat([['日期',rec.period],['天數',rec.days+' 天'],[trip?'出差':'假別',rec.allocText],[trip?'說明':'原因',rec.reason||'（未填）']])
     .map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('');
 }
 async function submit(){
@@ -437,10 +452,10 @@ async function submit(){
   const rec={start:S.start,end:S.end,startPart:S.startPart,endPart:S.end===S.start?S.startPart:S.endPart};
   const target=other?((DATA.members||[]).find(m=>m.uid===S.forUid)||{}).name||'':'';
   fillDone({who:other?target+'（'+DATA.me.name+' 代登記）':DATA.me.name, period:periodText(rec), days:countDays(),
-    allocText: S.cat==='trip' ? TRIP+'（'+S.region+'・'+S.site+'）' : Object.entries(S.alloc).filter(([k,v])=>v>0).map(([k,v])=>k+' '+v+' 天').join(' + '), reason, cat:S.cat==='trip'?TRIP:'請假'});
+    allocText: S.cat==='trip' ? TRIP+'（'+S.region+'・'+S.site+'）' : Object.entries(S.alloc).filter(([k,v])=>v>0).map(([k,v])=>k+' '+v+' 天').join(' + '), reason, cat:S.cat==='trip'?TRIP:'請假', mates:S.cat==='trip'?S.mates.map(u=>(DATA.members.find(m=>m.uid===u)||{}).name).filter(Boolean).join('、'):''});
   $('doneT').textContent='送出中…'; $('again').disabled=$('close').disabled=true; $('done').hidden=false;
   try{
-    const r = await api('submit', {start:S.start, end:S.end, startPart:S.startPart, endPart:S.endPart, alloc:S.cat==='leave'?S.alloc:{}, reason, cat:S.cat, region:S.region, site:S.site,
+    const r = await api('submit', {start:S.start, end:S.end, startPart:S.startPart, endPart:S.endPart, alloc:S.cat==='leave'?S.alloc:{}, reason, cat:S.cat, region:S.region, site:S.site, mates:S.cat==='trip'?S.mates:[],
       forUid: other ? S.forUid : ''});
     if(!r.ok){ $('done').hidden=true; setErr(r.error||'送出失敗'); if(r.relogin) relogin(); return; }
     if(!other) saveRecent({cat:S.cat, sel:S.cat==='leave'?S.sel.slice():[], region:S.region, site:S.site, reason});
@@ -450,7 +465,7 @@ async function submit(){
   finally{ S.busy=false; b.style.width=''; b.textContent='送出登記'; update(); $('again').disabled=$('close').disabled=false; }
 }
 
-function resetForm(){ Object.assign(S,{forMode:'self',forUid:'',start:null,end:null,startPart:'full',endPart:'full',sel:[],alloc:{},reason:'',touched:false,cat:'',region:'',site:''}); $('reason').value=''; renderWho(); renderRecent(); update(); }
+function resetForm(){ Object.assign(S,{forMode:'self',forUid:'',start:null,end:null,startPart:'full',endPart:'full',sel:[],alloc:{},reason:'',touched:false,cat:'',region:'',site:'',mates:[]}); $('reason').value=''; renderWho(); renderRecent(); update(); }
 
 // ---- 團隊 / 我的 ----
 function allocHtml(r){ if(r.cat===TRIP) return '<div class="a"><span><i style="background:var(--trip)"></i>'+esc(r.region+'・'+r.site)+'</span></div>'; return '<div class="a">'+DATA.types.filter(t=>r.alloc&&r.alloc[t]).map(t=>'<span><i style="background:'+COLORS[DATA.types.indexOf(t)]+'"></i>'+esc(t)+' '+r.alloc[t]+' 天</span>').join('')+'</div>'; }
@@ -549,6 +564,8 @@ $('unbBtn').addEventListener('click', async ()=>{
   if(!confirm('確定要解除綁定，重新選名字嗎？')) return;
   const r = await api('unbind'); if(r.needBind){ DATA=null; $('unbBox').hidden=true; S.bindKey=''; try{ localStorage.removeItem(cacheKey()); }catch(e){} showBind(r.roster||[]); } else setErr(r.error||'解除失敗');
 });
+$('mateBox').addEventListener('click', e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const u=b.dataset.m;
+  S.mates = S.mates.includes(u) ? S.mates.filter(x=>x!==u) : S.mates.concat(u); update(); });
 $('recentBox').addEventListener('click', e=>{ const b=e.target.closest('button[data-rc]'); if(b) applyTpl(renderRecent.list[+b.dataset.rc]); });
 // 外觀：自動（跟手機）→ 深色 → 淺色
 const THEMES=[['','自動'],['dark','深色'],['light','淺色']];
@@ -596,7 +613,7 @@ async function demoApi(action, x){
   if(action==='submit'){ const who = x.forUid ? ({M1:'陳怡君',M2:'林志豪',M3:'黃雅婷'})[x.forUid] : x.forName || '示範使用者';
     const rec={id:'D'+Date.now(), mine:!x.forUid&&!x.forName, name:who, proxyName:(x.forUid||x.forName)?'示範使用者':'', start:x.start,end:x.end,startPart:x.startPart,endPart:x.end===x.start?x.startPart:x.endPart, days:countDays(), alloc:x.alloc, reason:x.reason, cat:x.cat==='trip'?TRIP:'請假', region:x.region, site:x.site};
     demoStore.mine.push(rec); demoStore.team.push(Object.assign({},rec,{reason:''})); demoStore.team.sort((a,b)=>a.start<b.start?-1:1);
-    return {ok:true, record:{who: rec.name+(rec.proxyName?'（'+rec.proxyName+' 代登記）':''), period:periodText(rec), days:rec.days, allocText: x.cat==='trip' ? TRIP+'（'+x.region+'・'+x.site+'）' : Object.entries(x.alloc).map(([k,v])=>k+' '+v+' 天').join(' + '), reason:x.reason, cat:rec.cat}}; }
+    return {ok:true, record:{who: rec.name+(rec.proxyName?'（'+rec.proxyName+' 代登記）':''), period:periodText(rec), days:rec.days, allocText: x.cat==='trip' ? TRIP+'（'+x.region+'・'+x.site+'）' : Object.entries(x.alloc).map(([k,v])=>k+' '+v+' 天').join(' + '), reason:x.reason, cat:rec.cat, mates:(x.mates||[]).map(u=>({M1:'陳怡君',M2:'林志豪',M3:'黃雅婷'})[u]).join('、')}}; }
   if(action==='cancel'){ demoStore.mine = demoStore.mine.filter(r=>r.id!==x.id); demoStore.team = demoStore.team.filter(r=>r.id!==x.id); return {ok:true}; }
 }
 
