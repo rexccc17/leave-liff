@@ -28,7 +28,7 @@ button{font:inherit;color:inherit}
 </head>
 <body>
 
-<style> 
+<style>
 .top{padding:16px 16px 0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 .top h1{margin:0;font-size:20px;font-weight:600}
 .top .sub{font-size:13px;color:var(--muted)}
@@ -420,9 +420,15 @@ async function doBind(){
   $('bindView').hidden=true; $('mainView').hidden=false; document.querySelector('.tabs').hidden=false; $('submit').textContent='送出請假';
   ready(r);
 }
+// 上次的資料先拿來顯示（只存在這支手機裡），背景再更新，開啟時就不會乾等
+function cacheKey(){ try{ const t=liff.getDecodedIDToken(); return t&&t.sub?'leave_init_'+t.sub:''; }catch(e){ return ''; } }
+function saveCache(r){ try{ const k=cacheKey(); if(k) localStorage.setItem(k, JSON.stringify(r)); }catch(e){} }
+function loadCache(){ try{ const k=cacheKey(); const v=k&&localStorage.getItem(k); const r=v&&JSON.parse(v); return r&&r.ok&&r.me?r:null; }catch(e){ return null; } }
 async function load(quiet){
   const r = await api('init');
   if(r.needBind){ showBind(r.roster||[]); return; }
+  if(r.ok) saveCache(r);
+  else if(quiet && DATA) return; // 背景更新失敗就繼續用舊資料
   ready(r, quiet);
 }
 function ready(r, quiet){
@@ -504,7 +510,8 @@ async function demoApi(action, x){
       await liff.init({liffId: CONFIG.LIFF_ID});
       if(!liff.isLoggedIn()){ liff.login({redirectUri: location.href}); return; }
     }
-    await load();
+    const c = DEMO ? null : loadCache();
+    if(c){ ready(c, false); try{ await load(true); }catch(e){} } else { await load(); }
   }catch(e){ $('sub').textContent='啟動失敗：'+(e.message||e); }
 })();
 }
