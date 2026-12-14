@@ -38,6 +38,7 @@ button{font:inherit;color:inherit}
 .top h1{margin:0;font-size:20px;font-weight:600}
 .top .sub{font-size:13px;color:var(--muted)}
 .theme{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--bg);color:var(--muted);display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.ver{position:fixed;right:8px;bottom:calc(84px + env(safe-area-inset-bottom));font-size:11px;color:var(--faint);pointer-events:none}
 .theme:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .demo{margin:12px 16px 0;padding:8px 12px;border-radius:var(--r-ctl);background:var(--surface);border:1px dashed var(--line);font-size:13px;color:var(--muted)}
 .tabs{display:flex;gap:4px;margin:12px 16px 0;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card)}
@@ -50,6 +51,7 @@ main{padding:16px 16px 120px;max-width:520px;margin:0 auto}
   <div><h1 id="hello">請假／出差登記</h1><div class="sub" id="sub">載入中…</div></div>
   <button type="button" class="theme" id="theme" aria-label="切換外觀"></button>
 </header>
+<div class="ver" aria-hidden="true">v0.5.2</div>
 <div class="demo" id="demo" hidden>示範模式：資料是假的，送出不會寫入 Sheet。</div>
 <nav class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-tab="new">登記</button>
