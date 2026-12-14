@@ -51,7 +51,7 @@ main{padding:16px 16px 120px;max-width:520px;margin:0 auto}
   <div><h1 id="hello">請假／出差登記</h1><div class="sub" id="sub">載入中…</div></div>
   <button type="button" class="theme" id="theme" aria-label="切換外觀"></button>
 </header>
-<div class="ver" aria-hidden="true">v0.5.2</div>
+<div class="ver" aria-hidden="true">v0.5.3</div>
 <div class="demo" id="demo" hidden>示範模式：資料是假的，送出不會寫入 Sheet。</div>
 <nav class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-tab="new">登記</button>
@@ -430,7 +430,7 @@ function update(){
   const leave = S.cat==='leave', trip = S.cat==='trip';
   const msg = leave ? fixAlloc(total) : '';
   // 原因預設：選了特休且沒手動改過 → 私事處理
-  const def = leave ? (S.sel.map(t=>DATA.defaults[t]).find(Boolean) || '') : '';
+  const def = leave && S.sel.length===1 ? (DATA.defaults[S.sel[0]] || '') : '';   // 只有單選特休才帶「私事處理」
   if(!S.touched){ S.reason = def; $('reason').value = def; }
   renderCal(); renderPart(); renderCat(); renderMates(); renderAlloc(total, msg);
   const detailOk = leave ? S.sel.length>0 && !msg : trip ? !!(S.region && S.site) : false;
