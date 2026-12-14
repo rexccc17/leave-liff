@@ -45,7 +45,7 @@ main{padding:16px 16px 120px;max-width:520px;margin:0 auto}
 <div class="demo" id="demo" hidden>示範模式：資料是假的，送出不會寫入 Sheet。</div>
 <nav class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-tab="new">請假</button>
-  <button role="tab" aria-selected="false" data-tab="team">團隊</button>
+  <button role="tab" aria-selected="false" data-tab="team">當日</button>
   <button role="tab" aria-selected="false" data-tab="mine">我的</button>
 </nav>
 
@@ -372,7 +372,7 @@ async function submit(){
     $('doneDl').innerHTML = [['請假人',r.record.who],['日期',r.record.period],['天數',r.record.days+' 天'],['假別',r.record.allocText],['原因',r.record.reason||'（未填）']]
       .map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('');
     $('done').hidden=false; $('close').focus();
-    await load(true);
+    load(true).catch(()=>{});   // 背景更新清單，不讓按鈕卡在「送出中」
   }catch(e){ setErr('網路或伺服器錯誤，請再試一次'); }
   finally{ S.busy=false; b.style.width=''; b.textContent='送出請假'; update(); }
 }
@@ -382,15 +382,11 @@ function resetForm(){ Object.assign(S,{forMode:'self',forUid:'',start:null,end:n
 // ---- 團隊 / 我的 ----
 function allocHtml(r){ return '<div class="a">'+DATA.types.filter(t=>r.alloc&&r.alloc[t]).map(t=>'<span><i style="background:'+COLORS[DATA.types.indexOf(t)]+'"></i>'+esc(t)+' '+r.alloc[t]+' 天</span>').join('')+'</div>'; }
 function renderTeam(){
-  if(!DATA.team.length){ $('team').innerHTML='<div class="empty">未來 30 天沒有人登記請假</div>'; return; }
-  // 依開始日分組：進行中、今天、明天、之後
-  let h='', lastLabel='';
-  DATA.team.forEach(r=>{
-    const label = r.start<DATA.today ? '進行中' : r.start===DATA.today ? '今天' : r.start===add(DATA.today,1) ? '明天' : md(r.start);
-    if(label!==lastLabel){ h+='<div class="day">'+label+'</div>'; lastLabel=label; }
-    h+='<div class="item"><div class="t"><span>'+esc(r.name)+(r.proxyName?' <small class="px">'+esc(r.proxyName)+' 代登記</small>':'')+'</span><span class="num">'+r.days+' 天</span></div><div class="p">'+esc(periodText(r))+'</div>'+allocHtml(r)+(r.reason?'<div class="r">今天：'+esc(r.reason)+'</div>':'')+'</div>';
-  });
-  $('team').innerHTML=h;
+  // 只列「今天有請假」的人（月曆上的小圓點仍顯示未來有人請假的日子，但不列名字）
+  const now = DATA.team.filter(r=>r.start<=DATA.today && r.end>=DATA.today);
+  if(!now.length){ $('team').innerHTML='<div class="empty">今天沒有人請假</div>'; return; }
+  $('team').innerHTML='<div class="day">今天 '+md(DATA.today)+'　共 '+now.length+' 人請假</div>'+now.map(r=>
+    '<div class="item"><div class="t"><span>'+esc(r.name)+(r.proxyName?' <small class="px">'+esc(r.proxyName)+' 代登記</small>':'')+'</span><span class="num">'+r.days+' 天</span></div><div class="p">'+esc(periodText(r))+'</div>'+allocHtml(r)+(r.reason?'<div class="r">原因：'+esc(r.reason)+'</div>':'')+'</div>').join('');
 }
 function renderMine(){
   if(!DATA.mine.length){ $('mine').innerHTML='<div class="empty">近 '+(DATA.backDays||30)+' 天到未來都沒有你的請假紀錄</div>'; return; }
