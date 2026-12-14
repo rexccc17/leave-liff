@@ -100,6 +100,7 @@ main{padding:16px 16px 120px;max-width:520px;margin:0 auto}
 .hint i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warning);margin:0 4px 1px 0;vertical-align:middle}
 </style>
 <section id="tab-new" role="tabpanel">
+  <div class="unb" id="unbBox" hidden>你綁定為「<b id="unbName"></b>」。綁錯了？<button type="button" class="ghost" id="unbBtn">解除綁定</button></div>
   <div id="whoBox"></div>
   <div id="recentBox"></div>
   <div id="catBox"></div>
@@ -141,6 +142,8 @@ main{padding:16px 16px 120px;max-width:520px;margin:0 auto}
 .rc span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag{font-size:12px;font-weight:500;padding:1px 8px;border-radius:999px;border:1px solid currentColor;margin-left:6px}
 .tag.trip{color:var(--trip)}
+.unb{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-bottom:16px;padding:10px 12px;border:1px solid var(--warning);border-radius:var(--r-ctl);font-size:13px;color:var(--ink)}
+.unb .ghost{margin-left:auto}
 .alloc{margin-top:12px;border:1px solid var(--line);border-radius:var(--r-card)}
 .arow{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:56px}
 .arow + .arow{border-top:1px solid var(--line)}
@@ -478,6 +481,8 @@ function showBind(roster, err){
   $('bindErr').textContent = err||'';
   $('submit').textContent = '確認綁定';
   $('bar').hidden = !roster.length;
+  const pickName=(roster.find(m=>m.key===S.bindKey)||{}).name;
+  $('submit').textContent = pickName ? '我是 '+pickName+'，確認綁定' : '先點你的名字';
   $('submit').disabled = !S.bindKey || S.busy;
   showBind.roster = roster;
 }
@@ -508,6 +513,7 @@ function ready(r, quiet){
   $('sub').textContent = DATA.me.name+'，最小單位半天';
   if(!quiet) renderWho();
   renderRecent();
+  $('unbBox').hidden = !(DATA.me.canUnbind); $('unbName').textContent = DATA.me.name;
   update(); renderTeam(); renderMine();
 }
 function relogin(){ if(!DATA && !DEMO && window.liff){ try{ liff.logout(); liff.login({redirectUri:location.href}); }catch(e){} } }
@@ -538,6 +544,10 @@ $('catBox').addEventListener('click', e=>{
   else if(b.dataset.seg==='region'){ if(S.region!==v){ S.region=v; S.site=''; } }
   else if(b.dataset.seg==='site'){ S.site=v; }
   setErr(''); update();
+});
+$('unbBtn').addEventListener('click', async ()=>{
+  if(!confirm('確定要解除綁定，重新選名字嗎？')) return;
+  const r = await api('unbind'); if(r.needBind){ DATA=null; $('unbBox').hidden=true; S.bindKey=''; try{ localStorage.removeItem(cacheKey()); }catch(e){} showBind(r.roster||[]); } else setErr(r.error||'解除失敗');
 });
 $('recentBox').addEventListener('click', e=>{ const b=e.target.closest('button[data-rc]'); if(b) applyTpl(renderRecent.list[+b.dataset.rc]); });
 // 外觀：自動（跟手機）→ 深色 → 淺色
@@ -574,12 +584,13 @@ const demoStore = (()=>{
     {name:'黃雅婷', start:next(8), end:next(8), startPart:'full', endPart:'full', days:1, alloc:{'有薪事假':1}}
   ], mine:[{id:'D1', mine:true, start:next(10), end:next(11), startPart:'pm', endPart:'full', days:1.5, alloc:{'特休':1.5}, reason:'私事處理'},{id:'D0', mine:true, start:next(12), end:next(12), startPart:'full', endPart:'full', days:1, alloc:{}, cat:'國內出差', region:'南部', site:'廠內', reason:'產線支援'}] };
 })();
-let demoBound = !/[?&]bind/.test(location.search);
+let demoBound = !/[?&]bind/.test(location.search), demoJustBound=false;
 async function demoApi(action, x){
   await new Promise(r=>setTimeout(r,300));
   if(action==='init' && !demoBound) return {ok:false, needBind:true, roster:[{key:'K1',name:'Jim'},{key:'K2',name:'Jiana'},{key:'K3',name:'Simon'},{key:'K4',name:'Matthew'}]};
-  if(action==='bind'){ demoBound=true; action='init'; }
-  if(action==='init') return {ok:true, me:{name:'示範使用者'}, today:localToday(), types:['特休','未住院病假','補休','有薪事假'], defaults:{'特休':'私事處理'}, maxSpan:62, backDays:30, fwdDays:365,
+  if(action==='unbind'){ demoBound=false; return {ok:false, needBind:true, roster:[{key:'K1',name:'Jim'},{key:'K2',name:'Jiana'},{key:'K3',name:'Simon'},{key:'K4',name:'Matthew'}]}; }
+  if(action==='bind'){ demoBound=true; demoJustBound=true; action='init'; }
+  if(action==='init') return {ok:true, me:{name:'示範使用者', canUnbind:demoJustBound}, today:localToday(), types:['特休','未住院病假','補休','有薪事假'], defaults:{'特休':'私事處理'}, maxSpan:62, backDays:30, fwdDays:365,
     members:[{uid:'M1',name:'陳怡君'},{uid:'M2',name:'林志豪'},{uid:'M3',name:'黃雅婷'}],
     calendar:{off:demoStore.off, work:{}}, team:demoStore.team, mine:demoStore.mine};
   if(action==='submit'){ const who = x.forUid ? ({M1:'陳怡君',M2:'林志豪',M3:'黃雅婷'})[x.forUid] : x.forName || '示範使用者';
