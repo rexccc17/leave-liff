@@ -10,7 +10,7 @@
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <link rel="preload" as="image" href="photo/sea.jpg">
 <style>
-/* v0.7.0 寫真風 */
+/* v0.7.1 寫真風 */
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;-webkit-tap-highlight-color:transparent;overflow-x:clip}
@@ -51,7 +51,7 @@ h1,h2{font-family:var(--serif);font-weight:600;letter-spacing:.02em}
 .f{position:relative;flex:1;height:126px;display:block;overflow:hidden;color:#fff}
 .f img{width:100%;height:100%;object-fit:cover;transition:opacity .2s,transform .3s ease-out}
 .f span{position:absolute;left:10px;bottom:7px;font:600 18px/1.3 var(--serif);text-shadow:0 1px 6px rgb(0 0 0/.75)}
-.f::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(transparent,rgb(0 0 0/.6))}.f span,.f svg{z-index:1}
+.f::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(transparent,rgb(0 0 0/.6))}.f svg{z-index:1}.f span{z-index:2}
 .mix{display:flex;height:100%}.mix img{flex:1}
 .f.dim img{opacity:.42}
 .f svg{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
@@ -151,6 +151,7 @@ dialog::backdrop{background:#0b0b0b;overflow:hidden;overscroll-behavior:contain}
 .ask::backdrop{background:rgb(0 0 0/.6)}.ask h2{font-size:22px}.ask .two{display:flex;gap:8px;margin-top:18px}.ask .gh{height:52px;padding:0 24px}
 .team:has(.full),.mine:has(.full){padding-bottom:0}
 .ver{padding:20px 18px 0;font-size:12px;color:var(--mut)}
+.d.t{padding-bottom:9px}
 </style>
 </head>
 <body>
@@ -451,7 +452,7 @@ const ico=(n,s=20)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill=
 const KIND_ICON=k=>({'特休':'palm','未住院病假':'temp','補休':'back','有薪事假':'house'})[k]||(k===TRIP?'train':'check');
 
 const PH={'特休':'sea','未住院病假':'fern','補休':'night','有薪事假':'petal',[TRIP]:'tower'};
-const pic=(k,alt='')=>'<img src="photo/'+(PH[k]||k)+'.jpg" alt="'+alt+'" decoding="async">';
+const pic=(k,alt='')=>'<img src="photo/'+(PH[k]||k)+'.jpg" alt="'+alt+'" decoding="sync">';
 // 底片右下角的日期印：七段數字直接畫成 SVG
 const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'}, BAR={a:'2,0 9,0 8,2 3,2',g:'2,9 9,9 9,11 2,11',d:'3,18 8,18 9,20 2,20',f:'0,1 2,3 2,8 0,9.5',b:'11,1 9,3 9,8 11,9.5',e:'0,10.5 2,12 2,17 0,19',c:'11,10.5 9,12 9,17 11,19'};
 function stamp(s){ if(!s) return ''; let x=0,h=''; for(const ch of s){ if(ch in SEG){ for(const k of SEG[ch]) h+='<polygon points="'+BAR[k].split(' ').map(p=>{ const [a,b]=p.split(','); return (+a+x)+','+b; }).join(' ')+'"/>'; x+=15; } else if(ch==='-'){ h+='<rect x="'+x+'" y="9" width="8" height="2"/>'; x+=12; } else x+=11; }
@@ -497,10 +498,10 @@ const UI={
     const rc=recentList();
     if(rc.length&&!S.cat) h+='<div class="sec" style="padding-bottom:8px"><h3>再洗一張<small>帶入上次填的，只要選日期</small></h3></div><div class="re">'+rc.map((t,i)=>'<button type="button" data-act="recent" data-v="'+i+'">'+pic(t.cat==='trip'?TRIP:t.sel[0])+'<span><b>'+esc(tplName(t))+'</b><i>'+esc(t.reason||'沒填原因')+'</i></span></button>').join('')+'</div>';
     h+='<div class="sec"><h3>登記對象</h3>'+op('who',[['self','自己'],['other','幫別人登記']],S.forMode)+(S.forMode==='other'?(DATA.members.length?'<select data-act="foruid" aria-label="選擇成員"><option value="">選擇成員…</option>'+DATA.members.map(m=>'<option value="'+esc(m.uid)+'"'+(S.forUid===m.uid?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select><p class="tip">只能選已綁定的成員，紀錄會標示「'+esc(DATA.me.name)+' 代登記」</p>':'<p class="tip">目前沒有其他已綁定的成員</p>'):'')+'</div>';
-    h+='<p class="ver">'+(DEMO&&CONFIG.LIFF_ID?'示範模式：資料是假的，送出不會寫入 Sheet。　':'')+'v0.7.0</p>'; put('p0',h);
+    h+='<p class="ver">'+(DEMO&&CONFIG.LIFF_ID?'示範模式：資料是假的，送出不會寫入 Sheet。　':'')+'v0.7.1</p>'; put('p0',h);
     const c=cells(), wk=workdays();
     h='<div class="hero">'+pics()+(kind?'<div class="nm">'+esc(S.cat==='trip'?leaveText():S.sel.join('＋'))+'</div>':'')+stamp(stampOf(S.start,S.end))+'</div>'
-      +(wk.length?'<div class="roll" aria-hidden="true">'+wk.slice(0,24).map(x=>'<div class="'+x.half+'">'+pic(kind||'pier')+'<span>'+sd(x.s)+(x.half?' '+PART[x.half]:'')+'</span></div>').join('')+'</div>':'')
+      +'<div class="roll" aria-hidden="true">'+(wk.length?wk.slice(0,24).map(x=>'<div class="'+x.half+'">'+pic(kind||'pier')+'<span>'+sd(x.s)+(x.half?' '+PART[x.half]:'')+'</span></div>').join(''):'<div><span>還沒選</span></div>')+'</div>'
       +'<div class="wall"><div class="mh"><button type="button" class="ib" data-act="month" data-v="-1" aria-label="上個月"'+(c.prevOff?' disabled':'')+'>'+ico('prev',24)+'</button><b>'+c.m+' 月<small>'+c.y+'</small></b><button type="button" class="ib" data-act="month" data-v="1" aria-label="下個月"'+(c.nextOff?' disabled':'')+'>'+ico('next',24)+'</button></div><div class="g">'
       +WD.split('').map(w=>'<i>'+w+'</i>').join('')+'<span></span>'.repeat(c.lead)+c.list.map(x=>'<button type="button" class="d'+(x.w===0||x.hol?' su':'')+(x.today?' t':'')+(x.sel?' in':'')+(x.team?' tm':'')+'" data-act="pick" data-v="'+x.s+'"'+(x.dis?' disabled':'')+' aria-label="'+esc(x.label)+'" aria-pressed="'+x.sel+'">'+x.n+'</button>').join('')+'</div></div><div class="sec" style="padding-top:12px">';
     if(!S.start) h+='<p class="tip" style="margin:0">點一天是單日，再點另一天變成一段。橘點是有同事不在的日子。未滿半天口頭報備即可。</p>';
